@@ -1,0 +1,4 @@
+app:
+  scheduler:
+    # Ejecución cada 30 segundos en perfil 'dev' para verificar la idempotencia
+    cron: "*/30 * * * * *"

@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: EDUCAGO
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5438/educago}
+    username: ${DB_USER:educago_user}
+    password: ${DB_PASSWORD:educago_pass}
+  sql:
+    init:
+      mode: always
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    defer-datasource-initialization: false
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: Europe/Madrid
+  jackson:
+    time-zone: Europe/Madrid
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: 3600000 # 60 minutos
+  storage:
+    dir: ${STORAGE_DIR:./uploads}
+  scheduler:
+    # Cada 15 minutos en ejecución normal
+    cron: "0 */15 * * * *"
