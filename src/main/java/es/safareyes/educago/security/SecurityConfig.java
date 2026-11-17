@@ -38,14 +38,21 @@ public class SecurityConfig {
                         // Endpoints públicos
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/catalogos/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/fotos/**").permitAll()
-                        // Rutas GET bajo /eventos que SÍ requieren autenticación
-                        .requestMatchers(HttpMethod.GET, "/api/v1/eventos/estadisticas").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/eventos/*/inscripciones").authenticated()
-                        // Catálogo público de eventos y publicaciones
-                        .requestMatchers(HttpMethod.GET, "/api/v1/eventos/**").permitAll()
-                        // El resto requiere autenticación
+                        .requestMatchers(HttpMethod.GET, "/api/v1/categorias").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/eventos").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/eventos/calendario").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/eventos/{id}").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/eventos/{id}/publicaciones").permitAll()
+
+                        // Endpoints restringidos por rol
+                        .requestMatchers(HttpMethod.GET, "/api/v1/lugares").hasAnyRole("ORGANIZADOR", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/informes/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/eventos/{id}/inscripciones").hasAnyRole("ORGANIZADOR", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/eventos/{id}/inscripciones/me").hasRole("ESTUDIANTE")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/me/eventos").hasRole("ESTUDIANTE")
+
+                        // Resto de endpoints autenticados
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)

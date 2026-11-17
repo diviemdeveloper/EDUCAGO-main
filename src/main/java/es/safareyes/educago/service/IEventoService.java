@@ -1,30 +1,35 @@
 package es.safareyes.educago.service;
 
-import es.safareyes.educago.dto.request.CambiarEstadoEventoRequest;
-import es.safareyes.educago.dto.request.CrearEventoRequest;
-import es.safareyes.educago.dto.response.EstadisticaCategoriaProjection;
-import es.safareyes.educago.dto.response.EventoCalendarioProjection;
+import es.safareyes.educago.dto.request.EventoRequest;
+import es.safareyes.educago.dto.response.EventoCalendarioView;
 import es.safareyes.educago.dto.response.EventoResponse;
-import es.safareyes.educago.modelo.Usuario;
+import es.safareyes.educago.modelo.EstadoEvento;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public interface IEventoService {
 
-    Page<EventoResponse> buscarEventos(String categoria, Long cursoId, String texto, LocalDateTime desde, LocalDateTime hasta, Pageable pageable);
+    Page<EventoResponse> listarEventos(
+            Long categoriaId, Long cursoId, String texto,
+            LocalDateTime desde, LocalDateTime hasta,
+            boolean esGestor, Pageable pageable);
 
-    List<EventoCalendarioProjection> obtenerCalendario(int mes, int anio);
+    Map<LocalDate, List<EventoCalendarioView>> obtenerCalendario(int mes, int anio);
 
-    EventoResponse obtenerDetalle(Long id);
+    EventoResponse obtenerPorId(Long id, boolean esGestor);
 
-    EventoResponse crearEvento(CrearEventoRequest request, Usuario organizador);
+    EventoResponse crearEvento(EventoRequest request, String emailOrganizador);
 
-    EventoResponse editarEvento(Long id, CrearEventoRequest request, Usuario autor);
+    EventoResponse editarEvento(Long id, EventoRequest request, String emailSolicitante);
 
-    EventoResponse cambiarEstado(Long id, CambiarEstadoEventoRequest request, Usuario autor);
+    EventoResponse cambiarEstado(Long id, EstadoEvento nuevoEstado, String emailSolicitante);
 
-    List<EstadisticaCategoriaProjection> obtenerEstadisticas();
+    int procesarEventosFinalizados();
+
+    int enviarRecordatoriosProximos();
 }

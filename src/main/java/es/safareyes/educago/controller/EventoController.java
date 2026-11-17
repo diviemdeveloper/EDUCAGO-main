@@ -1,96 +1,105 @@
 package es.safareyes.educago.controller;
 
 import es.safareyes.educago.dto.request.CambiarEstadoEventoRequest;
-import es.safareyes.educago.dto.request.CrearEventoRequest;
-import es.safareyes.educago.dto.response.EstadisticaCategoriaProjection;
-import es.safareyes.educago.dto.response.EventoCalendarioProjection;
+import es.safareyes.educago.dto.request.EventoRequest;
+import es.safareyes.educago.dto.response.EventoCalendarioView;
 import es.safareyes.educago.dto.response.EventoResponse;
-import es.safareyes.educago.modelo.Usuario;
-import es.safareyes.educago.repositorios.IUsuarioRepository;
 import es.safareyes.educago.service.IEventoService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/eventos")
 @RequiredArgsConstructor
+@Tag(name = "Eventos", description = "Gestión, búsqueda y calendario de eventos escolares")
 public class EventoController {
 
     private final IEventoService eventoService;
-    private final IUsuarioRepository usuarioRepository;
 
     @GetMapping
-    public ResponseEntity<Page<EventoResponse>> buscarEventos(
-            @RequestParam(required = false) String categoria,
+    @Operation(summary = "Listado paginado de eventos con filtros combinables")
+    public ResponseEntity<Page<EventoResponse>> listarEventos(
+            @RequestParam(required = false) Long categoriaId,
             @RequestParam(required = false) Long cursoId,
             @RequestParam(required = false) String texto,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime hasta,
-            @PageableDefault(size = 10, sort = "inicio") Pageable pageable) {
-        return ResponseEntity.ok(eventoService.buscarEventos(categoria, cursoId, texto, desde, hasta, pageable));
+            @PageableDefault(size = 10, sort = "inicio", direction = Sort.Direction.ASC) Pageable pageable,
+            Authentication auth) {
+        return ResponseEntity.ok(
+                eventoService.listarEventos(categoriaId, cursoId, texto, desde, hasta, esGestor(auth), pageable)
+        );
     }
 
     @GetMapping("/calendario")
-    public ResponseEntity<List<EventoCalendarioProjection>> obtenerCalendario(
+    @Operation(summary = "Eventos del mes agrupados por día con icono y color")
+    public ResponseEntity<Map<LocalDate, List<EventoCalendarioView>>> calendario(
             @RequestParam int mes,
             @RequestParam int anio) {
         return ResponseEntity.ok(eventoService.obtenerCalendario(mes, anio));
     }
 
-    @GetMapping("/estadisticas")
-    @PreAuthorize("hasAnyRole('ORGANIZADOR', 'ADMIN')")
-    public ResponseEntity<List<EstadisticaCategoriaProjection>> obtenerEstadisticas() {
-        return ResponseEntity.ok(eventoService.obtenerEstadisticas());
-    }
-
     @GetMapping("/{id}")
-    public ResponseEntity<EventoResponse> obtenerDetalle(@PathVariable Long id) {
-        return ResponseEntity.ok(eventoService.obtenerDetalle(id));
+    @Operation(summary = "Detalle de un evento con plazas libres y cursos")
+    public ResponseEntity<EventoResponse> detalle(@PathVariable Long id, Authentication auth) {
+        return ResponseEntity.ok(eventoService.obtenerPorId(id, esGestor(auth)));
     }
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ORGANIZADOR', 'ADMIN')")
-    public ResponseEntity<EventoResponse> crearEvento(
-            @Valid @RequestBody CrearEventoRequest request,
-            Authentication authentication) {
-        Usuario usuario = obtenerUsuarioAutenticado(authentication);
-        return ResponseEntity.status(HttpStatus.CREATED).body(eventoService.crearEvento(request, usuario));
+    @Operation(summary = "Crear evento en estado BORRADOR")
+    public ResponseEntity<EventoResponse> crear(@Valid @RequestBody EventoRequest request, Authentication auth) {
+        EventoResponse creado = eventoService.crearEvento(request, auth.getName());
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(creado.id())
+                .toUri();
+        return ResponseEntity.created(location).body(creado);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ORGANIZADOR', 'ADMIN')")
-    public ResponseEntity<EventoResponse> editarEvento(
+    @Operation(summary = "Editar evento existente")
+    public ResponseEntity<EventoResponse> editar(
             @PathVariable Long id,
-            @Valid @RequestBody CrearEventoRequest request,
-            Authentication authentication) {
-        Usuario usuario = obtenerUsuarioAutenticado(authentication);
-        return ResponseEntity.ok(eventoService.editarEvento(id, request, usuario));
+            @Valid @RequestBody EventoRequest request,
+            Authentication auth) {
+        return ResponseEntity.ok(eventoService.editarEvento(id, request, auth.getName()));
     }
 
     @PatchMapping("/{id}/estado")
     @PreAuthorize("hasAnyRole('ORGANIZADOR', 'ADMIN')")
+    @Operation(summary = "Cambiar estado del evento (PUBLICADO, FINALIZADO, CANCELADO)")
     public ResponseEntity<EventoResponse> cambiarEstado(
             @PathVariable Long id,
             @Valid @RequestBody CambiarEstadoEventoRequest request,
-            Authentication authentication) {
-        Usuario usuario = obtenerUsuarioAutenticado(authentication);
-        return ResponseEntity.ok(eventoService.cambiarEstado(id, request, usuario));
+            Authentication auth) {
+        return ResponseEntity.ok(eventoService.cambiarEstado(id, request.estado(), auth.getName()));
     }
 
-    private Usuario obtenerUsuarioAutenticado(Authentication authentication) {
-        return usuarioRepository.findByEmail(authentication.getName())
-                .orElseThrow();
+    private boolean esGestor(Authentication auth) {
+        if (auth == null || !auth.isAuthenticated()) {
+            return false;
+        }
+        return auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ORGANIZADOR") || a.getAuthority().equals("ROLE_ADMIN"));
     }
 }

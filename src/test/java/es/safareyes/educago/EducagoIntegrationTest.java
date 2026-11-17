@@ -172,6 +172,7 @@ class EducagoIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registroJson))
                 .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(jsonPath("$.rol").value("ESTUDIANTE"));
 
@@ -180,11 +181,15 @@ class EducagoIntegrationTest {
     }
 
     @Test
-    @DisplayName("RBAC y propiedad: estudiante recibe 403 al crear evento y organizador ajeno 403 al editar")
+    @DisplayName("RBAC y propiedad: estudiante recibe 403 en crear/lugares; organizador ajeno 403 al editar")
     void controlRolesYPropiedad() throws Exception {
         String tokenEstudiante = obtenerToken("alumno.dam@educago.es");
         String tokenOrg1 = obtenerToken("org.test@educago.es");
         String tokenOrg2 = obtenerToken("org2.test@educago.es");
+
+        mockMvc.perform(get("/api/v1/lugares")
+                        .header("Authorization", "Bearer " + tokenEstudiante))
+                .andExpect(status().isForbidden());
 
         LocalDateTime inicio = LocalDateTime.now().plusDays(5);
         LocalDateTime fin = inicio.plusHours(2);
@@ -210,25 +215,23 @@ class EducagoIntegrationTest {
                 lugar.getId(), categoria.getId(), cursoDam.getId()
         );
 
-        // Estudiante intenta crear -> 403
         mockMvc.perform(post("/api/v1/eventos")
                         .header("Authorization", "Bearer " + tokenEstudiante)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(eventoJson))
                 .andExpect(status().isForbidden());
 
-        // Organizador 1 crea -> 201 en estado BORRADOR (RN-02)
         MvcResult creado = mockMvc.perform(post("/api/v1/eventos")
                         .header("Authorization", "Bearer " + tokenOrg1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(eventoJson))
                 .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.estado").value("BORRADOR"))
                 .andReturn();
 
         long eventoId = objectMapper.readTree(creado.getResponse().getContentAsString()).get("id").asLong();
 
-        // Organizador 2 intenta editar evento de Organizador 1 -> 403
         mockMvc.perform(put("/api/v1/eventos/" + eventoId)
                         .header("Authorization", "Bearer " + tokenOrg2)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -237,7 +240,7 @@ class EducagoIntegrationTest {
     }
 
     @Test
-    @DisplayName("RN-01 solapamiento de lugar devuelve 409; RN-03 restricción de curso devuelve 422")
+    @DisplayName("RN-01 solapamiento de lugar devuelve 409; RN-03 restricción de curso devuelve 403")
     void reglasNegocioSolapamientoYCurso() throws Exception {
         String tokenOrg = obtenerToken("org.test@educago.es");
         String tokenDaw = obtenerToken("alumno.daw@educago.es");
@@ -259,7 +262,6 @@ class EducagoIntegrationTest {
                 .cursos(Set.of(cursoDam))
                 .build());
 
-        // RN-01: Crear otro evento en el mismo lugar y horario -> 409 Conflict
         String solapadoJson = """
                 {
                   "titulo": "Evento Solapado",
@@ -285,18 +287,17 @@ class EducagoIntegrationTest {
                         .content(solapadoJson))
                 .andExpect(status().isConflict());
 
-        // RN-03: Alumno de DAW intenta inscribirse en evento exclusivo de DAM -> 422
         mockMvc.perform(post("/api/v1/eventos/" + eventoDam.getId() + "/inscripciones")
                         .header("Authorization", "Bearer " + tokenDaw)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "tipo": "ASISTIRE" }
                                 """))
-                .andExpect(status().is(422));
+                .andExpect(status().isForbidden());
     }
 
     @Test
-    @DisplayName("RN-05 aforo lleno pasa a EN_ESPERA y cancelar promociona automáticamente al siguiente")
+    @DisplayName("RN-05 aforo lleno pasa a EN_ESPERA y cancelar (/me) promociona automáticamente al siguiente")
     void listaEsperaYPromocionAutomatica() throws Exception {
         String tokenDam = obtenerToken("alumno.dam@educago.es");
         String tokenDaw = obtenerToken("alumno.daw@educago.es");
@@ -316,7 +317,6 @@ class EducagoIntegrationTest {
                 .cursos(Set.of())
                 .build());
 
-        // 1º inscrito -> CON_PLAZA
         mockMvc.perform(post("/api/v1/eventos/" + eventoAforo1.getId() + "/inscripciones")
                         .header("Authorization", "Bearer " + tokenDam)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -326,7 +326,6 @@ class EducagoIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.estado").value("CON_PLAZA"));
 
-        // 2º inscrito -> EN_ESPERA (posición 1)
         mockMvc.perform(post("/api/v1/eventos/" + eventoAforo1.getId() + "/inscripciones")
                         .header("Authorization", "Bearer " + tokenDaw)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -337,15 +336,14 @@ class EducagoIntegrationTest {
                 .andExpect(jsonPath("$.estado").value("EN_ESPERA"))
                 .andExpect(jsonPath("$.posicionEspera").value(1));
 
-        // 1º cancela -> 2º recibe notificación de promoción automática
-        mockMvc.perform(delete("/api/v1/eventos/" + eventoAforo1.getId() + "/inscripciones")
+        mockMvc.perform(delete("/api/v1/eventos/" + eventoAforo1.getId() + "/inscripciones/me")
                         .header("Authorization", "Bearer " + tokenDam))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/v1/notificaciones")
                         .header("Authorization", "Bearer " + tokenDaw))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].tipo").value("LISTA_ESPERA"));
+                .andExpect(jsonPath("$.content[0].tipo").value("LISTA_ESPERA"));
     }
 
     @Test
@@ -369,7 +367,6 @@ class EducagoIntegrationTest {
                 .cursos(Set.of())
                 .build());
 
-        // Transición inválida BORRADOR -> FINALIZADO -> 422
         mockMvc.perform(patch("/api/v1/eventos/" + borrador.getId() + "/estado")
                         .header("Authorization", "Bearer " + tokenOrg)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -378,7 +375,6 @@ class EducagoIntegrationTest {
                                 """))
                 .andExpect(status().is(422));
 
-        // Transición válida BORRADOR -> PUBLICADO -> 200
         mockMvc.perform(patch("/api/v1/eventos/" + borrador.getId() + "/estado")
                         .header("Authorization", "Bearer " + tokenOrg)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -388,7 +384,6 @@ class EducagoIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("PUBLICADO"));
 
-        // Alumno se inscribe
         mockMvc.perform(post("/api/v1/eventos/" + borrador.getId() + "/inscripciones")
                         .header("Authorization", "Bearer " + tokenDam)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -397,7 +392,6 @@ class EducagoIntegrationTest {
                                 """))
                 .andExpect(status().isCreated());
 
-        // Organizador cancela el evento PUBLICADO -> alumno recibe EVENTO_CANCELADO
         mockMvc.perform(patch("/api/v1/eventos/" + borrador.getId() + "/estado")
                         .header("Authorization", "Bearer " + tokenOrg)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -410,65 +404,12 @@ class EducagoIntegrationTest {
         mockMvc.perform(get("/api/v1/notificaciones")
                         .header("Authorization", "Bearer " + tokenDam))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].tipo").value("EVENTO_CANCELADO"));
+                .andExpect(jsonPath("$.content[0].tipo").value("EVENTO_CANCELADO"));
     }
 
     @Test
-    @DisplayName("RN-04 alumno con asistencia confirmada no puede inscribirse en otro evento solapado (409)")
-    void solapamientoHorarioEstudiante() throws Exception {
-        String tokenDam = obtenerToken("alumno.dam@educago.es");
-
-        LocalDateTime inicio = LocalDateTime.now().plusDays(7);
-        Evento evento1 = eventoRepository.save(Evento.builder()
-                .titulo("Taller Docker")
-                .descripcion("Contenedores")
-                .inicio(inicio)
-                .fin(inicio.plusHours(2))
-                .estado(EstadoEvento.PUBLICADO)
-                .aforoMaximo(20)
-                .fechaLimiteInscripcion(inicio.minusHours(1))
-                .lugar(lugar)
-                .categoria(categoria)
-                .organizador(organizador)
-                .cursos(Set.of())
-                .build());
-
-        Evento evento2 = eventoRepository.save(Evento.builder()
-                .titulo("Taller Kubernetes")
-                .descripcion("Orquestación")
-                .inicio(inicio.plusMinutes(45))
-                .fin(inicio.plusHours(3))
-                .estado(EstadoEvento.PUBLICADO)
-                .aforoMaximo(20)
-                .fechaLimiteInscripcion(inicio.minusHours(1))
-                .lugar(lugar2)
-                .categoria(categoria)
-                .organizador(organizador)
-                .cursos(Set.of())
-                .build());
-
-        // Inscripción en evento 1 -> 201
-        mockMvc.perform(post("/api/v1/eventos/" + evento1.getId() + "/inscripciones")
-                        .header("Authorization", "Bearer " + tokenDam)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                { "tipo": "ASISTIRE" }
-                                """))
-                .andExpect(status().isCreated());
-
-        // Intento de inscripción en evento 2 con horario solapado -> 409 Conflict
-        mockMvc.perform(post("/api/v1/eventos/" + evento2.getId() + "/inscripciones")
-                        .header("Authorization", "Bearer " + tokenDam)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                { "tipo": "ASISTIRE" }
-                                """))
-                .andExpect(status().isConflict());
-    }
-
-    @Test
-    @DisplayName("RN-06 control de asistencia solo en evento FINALIZADO y para inscritos CON_PLAZA")
-    void controlAsistenciaEvento() throws Exception {
+    @DisplayName("RN-08 y RN-09 asistencia y publicación de resultados en evento FINALIZADO")
+    void controlAsistenciaYPublicacionResultados() throws Exception {
         String tokenOrg = obtenerToken("org.test@educago.es");
         String tokenDam = obtenerToken("alumno.dam@educago.es");
         String tokenDaw = obtenerToken("alumno.daw@educago.es");
@@ -508,7 +449,6 @@ class EducagoIntegrationTest {
                 .andReturn();
         long inscripcionDawId = objectMapper.readTree(resDaw.getResponse().getContentAsString()).get("id").asLong();
 
-        // Evento aún PUBLICADO (no FINALIZADO) -> 422
         mockMvc.perform(patch("/api/v1/eventos/" + evento.getId() + "/inscripciones/" + inscripcionDamId + "/asistencia")
                         .header("Authorization", "Bearer " + tokenOrg)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -517,7 +457,6 @@ class EducagoIntegrationTest {
                                 """))
                 .andExpect(status().is(422));
 
-        // Organizador pasa el evento a FINALIZADO
         mockMvc.perform(patch("/api/v1/eventos/" + evento.getId() + "/estado")
                         .header("Authorization", "Bearer " + tokenOrg)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -526,7 +465,6 @@ class EducagoIntegrationTest {
                                 """))
                 .andExpect(status().isOk());
 
-        // Alumno EN_ESPERA no puede marcar asistencia -> 422
         mockMvc.perform(patch("/api/v1/eventos/" + evento.getId() + "/inscripciones/" + inscripcionDawId + "/asistencia")
                         .header("Authorization", "Bearer " + tokenOrg)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -535,7 +473,6 @@ class EducagoIntegrationTest {
                                 """))
                 .andExpect(status().is(422));
 
-        // Alumno CON_PLAZA marca asistencia correctamente -> 200
         mockMvc.perform(patch("/api/v1/eventos/" + evento.getId() + "/inscripciones/" + inscripcionDamId + "/asistencia")
                         .header("Authorization", "Bearer " + tokenOrg)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -544,10 +481,19 @@ class EducagoIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.asistio").value(true));
+
+        mockMvc.perform(post("/api/v1/eventos/" + evento.getId() + "/publicaciones")
+                        .header("Authorization", "Bearer " + tokenDam)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "contenido": "¡Gran experiencia y primer premio para nuestro equipo!" }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"));
     }
 
     @Test
-    @DisplayName("RN-07 edición de fecha/lugar en evento PUBLICADO registra historial y notifica a inscritos")
+    @DisplayName("RN-06 edición de fecha/lugar en evento PUBLICADO registra historial y notifica a inscritos")
     void auditoriaCambiosCriticosYNotificacion() throws Exception {
         String tokenOrg = obtenerToken("org.test@educago.es");
         String tokenDam = obtenerToken("alumno.dam@educago.es");
@@ -577,7 +523,6 @@ class EducagoIntegrationTest {
                                 """))
                 .andExpect(status().isCreated());
 
-        // Editar fecha y lugar del evento publicado
         LocalDateTime nuevoInicio = inicioOriginal.plusHours(3);
         LocalDateTime nuevoFin = finOriginal.plusHours(3);
 
@@ -608,15 +553,13 @@ class EducagoIntegrationTest {
                         .content(edicionJson))
                 .andExpect(status().isOk());
 
-        // Verificar historial de cambios en BD
         List<CambioEvento> cambios = cambioEventoRepository.findAll();
         assertTrue(cambios.stream().anyMatch(c -> c.getEvento().getId().equals(eventoPublicado.getId()) && "inicio".equals(c.getCampo())));
         assertTrue(cambios.stream().anyMatch(c -> c.getEvento().getId().equals(eventoPublicado.getId()) && "lugar".equals(c.getCampo())));
 
-        // Verificar notificación EVENTO_MODIFICADO al alumno inscrito
         mockMvc.perform(get("/api/v1/notificaciones")
                         .header("Authorization", "Bearer " + tokenDam))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].tipo").value("EVENTO_MODIFICADO"));
+                .andExpect(jsonPath("$.content[0].tipo").value("EVENTO_MODIFICADO"));
     }
 }

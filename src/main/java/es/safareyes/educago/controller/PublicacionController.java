@@ -1,58 +1,45 @@
 package es.safareyes.educago.controller;
 
-import es.safareyes.educago.dto.request.CrearPublicacionRequest;
+import es.safareyes.educago.dto.request.PublicacionRequest;
 import es.safareyes.educago.dto.response.PublicacionResponse;
-import es.safareyes.educago.modelo.Usuario;
-import es.safareyes.educago.repositorios.IUsuarioRepository;
 import es.safareyes.educago.service.IPublicacionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1/eventos/{eventoId}/publicaciones")
 @RequiredArgsConstructor
+@Tag(name = "Publicaciones", description = "Resultados y crónicas tras finalizar un evento")
 public class PublicacionController {
 
     private final IPublicacionService publicacionService;
-    private final IUsuarioRepository usuarioRepository;
 
-    // Endpoint 11: Crear publicación en un evento (ORGANIZADOR propio, ADMIN) (7.7)
-    @PostMapping("/eventos/{eventoId}/publicaciones")
-    @PreAuthorize("hasAnyRole('ORGANIZADOR', 'ADMIN')")
+    @PostMapping
+    @Operation(summary = "Publicar resultados de un evento finalizado")
     public ResponseEntity<PublicacionResponse> crearPublicacion(
             @PathVariable Long eventoId,
-            @Valid @RequestBody CrearPublicacionRequest request,
-            Authentication authentication) {
-        Usuario usuario = obtenerUsuarioAutenticado(authentication);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(publicacionService.crearPublicacion(eventoId, request, usuario));
+            @Valid @RequestBody PublicacionRequest request,
+            Authentication auth) {
+        PublicacionResponse creada = publicacionService.crearPublicacion(eventoId, request, auth.getName());
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(creada.id())
+                .toUri();
+        return ResponseEntity.created(location).body(creada);
     }
 
-    // Endpoint 12: Listar publicaciones y fotos de un evento (Público) (7.7)
-    @GetMapping("/eventos/{eventoId}/publicaciones")
-    public ResponseEntity<List<PublicacionResponse>> obtenerPublicaciones(@PathVariable Long eventoId) {
-        return ResponseEntity.ok(publicacionService.obtenerPublicacionesEvento(eventoId));
-    }
-
-    // Endpoint 13: Eliminar una publicación (ORGANIZADOR propio, ADMIN) (7.7)
-    @DeleteMapping("/publicaciones/{id}")
-    @PreAuthorize("hasAnyRole('ORGANIZADOR', 'ADMIN')")
-    public ResponseEntity<Void> eliminarPublicacion(
-            @PathVariable Long id,
-            Authentication authentication) {
-        Usuario usuario = obtenerUsuarioAutenticado(authentication);
-        publicacionService.eliminarPublicacion(id, usuario);
-        return ResponseEntity.noContent().build();
-    }
-
-    private Usuario obtenerUsuarioAutenticado(Authentication authentication) {
-        return usuarioRepository.findByEmail(authentication.getName()).orElseThrow();
+    @GetMapping
+    @Operation(summary = "Listar publicaciones y fotos de un evento")
+    public ResponseEntity<List<PublicacionResponse>> listarPublicaciones(@PathVariable Long eventoId) {
+        return ResponseEntity.ok(publicacionService.listarPorEvento(eventoId));
     }
 }

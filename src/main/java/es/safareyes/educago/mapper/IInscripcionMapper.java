@@ -9,8 +9,9 @@ import org.mapstruct.Mapping;
 public interface IInscripcionMapper {
 
     @Mapping(target = "eventoId", source = "evento.id")
-    @Mapping(target = "tituloEvento", source = "evento.titulo")
+    @Mapping(target = "eventoTitulo", source = "evento.titulo")
+    @Mapping(target = "eventoInicio", source = "evento.inicio")
     @Mapping(target = "usuarioId", source = "usuario.id")
-    @Mapping(target = "nombreUsuario", source = "usuario.nombre")
+    @Mapping(target = "usuarioNombre", source = "usuario.nombre")
     InscripcionResponse toResponse(Inscripcion inscripcion);
 }

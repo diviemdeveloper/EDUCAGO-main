@@ -1,143 +1,94 @@
 package es.safareyes.educago.service.impl;
 
-import es.safareyes.educago.dto.request.CrearPublicacionRequest;
+import es.safareyes.educago.dto.request.PublicacionRequest;
 import es.safareyes.educago.dto.response.PublicacionResponse;
 import es.safareyes.educago.exception.AccesoDenegadoException;
 import es.safareyes.educago.exception.RecursoNoEncontradoException;
 import es.safareyes.educago.exception.ReglaNegocioException;
+import es.safareyes.educago.mapper.IPublicacionMapper;
 import es.safareyes.educago.modelo.*;
-import es.safareyes.educago.repositorios.*;
+import es.safareyes.educago.repositorios.IEventoRepository;
+import es.safareyes.educago.repositorios.IInscripcionRepository;
+import es.safareyes.educago.repositorios.IPublicacionRepository;
+import es.safareyes.educago.repositorios.IUsuarioRepository;
+import es.safareyes.educago.service.INotificacionService;
 import es.safareyes.educago.service.IPublicacionService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PublicacionServiceImpl implements IPublicacionService {
 
-    private static final int MAX_FOTOS_POR_PUBLICACION = 10;
-
     private final IPublicacionRepository publicacionRepository;
-    private final IFotoPublicacionRepository fotoPublicacionRepository;
     private final IEventoRepository eventoRepository;
+    private final IUsuarioRepository usuarioRepository;
     private final IInscripcionRepository inscripcionRepository;
-    private final INotificacionRepository notificacionRepository;
+    private final INotificacionService notificacionService;
+    private final IPublicacionMapper publicacionMapper;
 
     @Override
     @Transactional
-    public PublicacionResponse crearPublicacion(Long eventoId, CrearPublicacionRequest request, Usuario autor) {
+    public PublicacionResponse crearPublicacion(Long eventoId, PublicacionRequest request, String email) {
         Evento evento = eventoRepository.findById(eventoId)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Evento no encontrado con ID: " + eventoId));
+                .orElseThrow(() -> new RecursoNoEncontradoException("No existe el evento con id " + eventoId));
 
-        validarOrganizadorOAdmin(evento, autor);
+        Usuario autor = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
 
-        // RN-08: Solo se pueden crear publicaciones en eventos FINALIZADOS
+        // RN-09: Solo eventos FINALIZADO
         if (evento.getEstado() != EstadoEvento.FINALIZADO) {
-            throw new ReglaNegocioException("Solo se pueden crear publicaciones para eventos que hayan FINALIZADO.");
+            throw new ReglaNegocioException("Solo se pueden publicar resultados en eventos FINALIZADO");
         }
 
-        // RN-09: Máximo 10 fotos por publicación
-        if (request.urlsFotos() != null && request.urlsFotos().size() > MAX_FOTOS_POR_PUBLICACION) {
-            throw new ReglaNegocioException("Una publicación no puede contener más de " + MAX_FOTOS_POR_PUBLICACION + " fotos.");
+        // RN-09: Solo el organizador o un estudiante con asistencia confirmada
+        boolean esOrganizador = evento.getOrganizador().getId().equals(autor.getId());
+        boolean esAsistenteConfirmado = inscripcionRepository.findByUsuarioIdAndEventoId(autor.getId(), eventoId)
+                .map(i -> Boolean.TRUE.equals(i.getAsistio()))
+                .orElse(false);
+
+        if (!esOrganizador && !esAsistenteConfirmado) {
+            throw new AccesoDenegadoException("Solo el organizador o asistentes confirmados pueden publicar resultados");
         }
 
         Publicacion publicacion = Publicacion.builder()
+                .texto(request.contenido())
                 .evento(evento)
                 .autor(autor)
-                .texto(request.texto())
                 .build();
 
         Publicacion guardada = publicacionRepository.save(publicacion);
 
-        List<String> fotosGuardadas = new ArrayList<>();
-        if (request.urlsFotos() != null && !request.urlsFotos().isEmpty()) {
-            int orden = 1;
-            for (String url : request.urlsFotos()) {
-                FotoPublicacion foto = FotoPublicacion.builder()
-                        .publicacion(guardada)
-                        .url(url)
-                        .orden(orden++)
-                        .build();
-                fotoPublicacionRepository.save(foto);
-                fotosGuardadas.add(url);
-            }
-        }
+        // Notificar a quienes siguen o están inscritos en el evento (7.9)
+        inscripcionRepository.findByEventoId(eventoId).stream()
+                .map(Inscripcion::getUsuario)
+                .filter(u -> !u.getId().equals(autor.getId()))
+                .distinct()
+                .forEach(seguidor -> notificacionService.crearNotificacion(
+                        seguidor,
+                        TipoNotificacion.NUEVA_PUBLICACION,
+                        "Nuevos resultados publicados en el evento: " + evento.getTitulo(),
+                        "EVENTO",
+                        evento.getId()
+                ));
 
-        notificarAsistentesNuevaPublicacion(evento);
-
-        return new PublicacionResponse(
-                guardada.getId(),
-                evento.getId(),
-                autor.getId(),
-                autor.getNombre() + " " + autor.getApellidos(),
-                guardada.getTexto(),
-                fotosGuardadas,
-                guardada.getCreadaEn()
-        );
+        return publicacionMapper.toResponse(guardada);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<PublicacionResponse> obtenerPublicacionesEvento(Long eventoId) {
+    public List<PublicacionResponse> listarPorEvento(Long eventoId) {
         if (!eventoRepository.existsById(eventoId)) {
-            throw new RecursoNoEncontradoException("Evento no encontrado con ID: " + eventoId);
+            throw new RecursoNoEncontradoException("No existe el evento con id " + eventoId);
         }
-
-        List<Publicacion> publicaciones = publicacionRepository.findByEventoIdOrderByCreadaEnDesc(eventoId);
-
-        return publicaciones.stream().map(p -> {
-            List<String> fotos = fotoPublicacionRepository.findByPublicacionIdOrderByOrdenAsc(p.getId())
-                    .stream()
-                    .map(FotoPublicacion::getUrl)
-                    .toList();
-
-            return new PublicacionResponse(
-                    p.getId(),
-                    p.getEvento().getId(),
-                    p.getAutor().getId(),
-                    p.getAutor().getNombre() + " " + p.getAutor().getApellidos(),
-                    p.getTexto(),
-                    fotos,
-                    p.getCreadaEn()
-            );
-        }).toList();
-    }
-
-    @Override
-    @Transactional
-    public void eliminarPublicacion(Long id, Usuario usuario) {
-        Publicacion publicacion = publicacionRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Publicación no encontrada con ID: " + id));
-
-        validarOrganizadorOAdmin(publicacion.getEvento(), usuario);
-
-        publicacionRepository.delete(publicacion);
-    }
-
-    private void notificarAsistentesNuevaPublicacion(Evento evento) {
-        List<Inscripcion> confirmados = inscripcionRepository
-                .findByEventoIdAndTipoAndEstado(evento.getId(), TipoInscripcion.ASISTIRE, EstadoInscripcion.CON_PLAZA);
-
-        for (Inscripcion inscripcion : confirmados) {
-            Notificacion noti = Notificacion.builder()
-                    .usuario(inscripcion.getUsuario())
-                    .tipo(TipoNotificacion.NUEVA_PUBLICACION)
-                    .mensaje("Se ha añadido un resumen/fotos al evento: " + evento.getTitulo())
-                    .recurso("EVENTO")
-                    .recursoId(evento.getId())
-                    .leida(false)
-                    .build();
-            notificacionRepository.save(noti);
-        }
-    }
-
-    private void validarOrganizadorOAdmin(Evento evento, Usuario usuario) {
-        if (usuario.getRol() != Rol.ADMIN && !evento.getOrganizador().getId().equals(usuario.getId())) {
-            throw new AccesoDenegadoException("No tienes permiso para publicar o gestionar resúmenes de este evento.");
-        }
+        return publicacionRepository.findByEventoIdOrderByCreadaEnDesc(eventoId)
+                .stream()
+                .map(publicacionMapper::toResponse)
+                .toList();
     }
 }

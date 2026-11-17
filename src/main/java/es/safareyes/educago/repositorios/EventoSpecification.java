@@ -12,40 +12,36 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public class EventoSpecification {
+public final class EventoSpecification {
 
-    private EventoSpecification() {
-    }
+    private EventoSpecification() {}
 
-    public static Specification<Evento> filtrarEventosPublicados(
-            String categoria,
+    public static Specification<Evento> filtrar(
+            Long categoriaId,
             Long cursoId,
             String texto,
             LocalDateTime desde,
-            LocalDateTime hasta
-    ) {
+            LocalDateTime hasta,
+            boolean incluirBorradoresYCancelados) {
+
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // El catálogo público muestra eventos en estado PUBLICADO
-            predicates.add(cb.equal(root.get("estado"), EstadoEvento.PUBLICADO));
+            if (!incluirBorradoresYCancelados) {
+                predicates.add(root.get("estado").in(EstadoEvento.PUBLICADO, EstadoEvento.FINALIZADO));
+            }
 
-            if (categoria != null && !categoria.isBlank()) {
-                predicates.add(cb.equal(
-                        cb.lower(root.get("categoria").get("nombre")),
-                        categoria.trim().toLowerCase()
-                ));
+            if (categoriaId != null) {
+                predicates.add(cb.equal(root.get("categoria").get("id"), categoriaId));
             }
 
             if (cursoId != null) {
-                Join<Evento, Curso> cursoJoin = root.join("cursos", JoinType.LEFT);
+                query.distinct(true);
+                Join<Evento, Curso> cursosJoin = root.join("cursos", JoinType.LEFT);
                 predicates.add(cb.or(
-                        cb.isEmpty(root.get("cursos")),
-                        cb.equal(cursoJoin.get("id"), cursoId)
+                        cb.isNull(cursosJoin.get("id")),
+                        cb.equal(cursosJoin.get("id"), cursoId)
                 ));
-                if (query != null) {
-                    query.distinct(true);
-                }
             }
 
             if (texto != null && !texto.isBlank()) {

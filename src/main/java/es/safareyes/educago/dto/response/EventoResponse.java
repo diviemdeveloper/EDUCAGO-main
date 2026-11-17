@@ -1,7 +1,9 @@
 package es.safareyes.educago.dto.response;
 
+import es.safareyes.educago.modelo.EstadoEvento;
+
 import java.time.LocalDateTime;
-import java.util.Set;
+import java.util.List;
 
 public record EventoResponse(
         Long id,
@@ -10,15 +12,17 @@ public record EventoResponse(
         String requisitos,
         LocalDateTime inicio,
         LocalDateTime fin,
-        String estado,
+        EstadoEvento estado,
         Integer aforoMaximo,
+        Integer plazasLibres,
         LocalDateTime fechaLimiteInscripcion,
-        String nombreLugar,
-        String nombreCategoria,
-        String iconoCategoria,
-        String colorCategoria,
+        Long lugarId,
+        String lugarNombre,
+        Long categoriaId,
+        String categoriaNombre,
+        String categoriaIcono,
+        String categoriaColor,
         Long organizadorId,
-        String nombreOrganizador,
-        Set<String> cursosPermitidos,
-        long plazasLibres
+        String organizadorNombre,
+        List<String> cursos
 ) {}

@@ -1,15 +1,19 @@
 package es.safareyes.educago.dto.response;
 
+import es.safareyes.educago.modelo.EstadoInscripcion;
+import es.safareyes.educago.modelo.TipoInscripcion;
+
 import java.time.LocalDateTime;
 
 public record InscripcionResponse(
         Long id,
         Long eventoId,
-        String tituloEvento,
+        String eventoTitulo,
+        LocalDateTime eventoInicio,
         Long usuarioId,
-        String nombreUsuario,
-        String tipo,          // ME_INTERESA, ASISTIRE
-        String estado,        // CON_PLAZA, EN_ESPERA
+        String usuarioNombre,
+        TipoInscripcion tipo,
+        EstadoInscripcion estado,
         Integer posicionEspera,
         Boolean asistio,
         LocalDateTime creadaEn

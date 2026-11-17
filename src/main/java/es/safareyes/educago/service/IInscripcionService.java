@@ -1,23 +1,22 @@
 package es.safareyes.educago.service;
 
-import es.safareyes.educago.dto.request.CrearInscripcionRequest;
-import es.safareyes.educago.dto.request.MarcarAsistenciaRequest;
+import es.safareyes.educago.dto.request.InscripcionRequest;
 import es.safareyes.educago.dto.response.InscripcionResponse;
-import es.safareyes.educago.modelo.Usuario;
+import es.safareyes.educago.modelo.TipoInscripcion;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
 public interface IInscripcionService {
 
-    // Endpoint 7: Inscribirse ("Me interesa" o "Asistiré")
-    InscripcionResponse inscribir(Long eventoId, CrearInscripcionRequest request, Usuario usuario);
+    InscripcionResponse inscribirse(Long eventoId, InscripcionRequest request, String email);
 
-    // Endpoint 8: Cancelar inscripción (con reasignación automática de lista de espera)
-    void cancelarInscripcion(Long eventoId, Usuario usuario);
+    void cancelarInscripcion(Long eventoId, String email);
 
-    // Endpoint 9: Listar inscripciones de un evento (para el Organizador/Admin)
-    List<InscripcionResponse> obtenerInscripcionesEvento(Long eventoId, Usuario usuario);
+    List<InscripcionResponse> listarMiAgenda(String email, TipoInscripcion tipo);
 
-    // Endpoint 10: Marcar asistencia del alumno
-    InscripcionResponse marcarAsistencia(Long eventoId, Long inscripcionId, MarcarAsistenciaRequest request, Usuario organizador);
+    Page<InscripcionResponse> listarInscritos(Long eventoId, String email, Pageable pageable);
+
+    InscripcionResponse marcarAsistencia(Long eventoId, Long inscripcionId, Boolean asistio, String email);
 }

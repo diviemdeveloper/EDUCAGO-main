@@ -1,23 +1,23 @@
 package es.safareyes.educago.scheduler;
 
-import es.safareyes.educago.service.INotificacionService;
+import es.safareyes.educago.service.IEventoService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
-@Slf4j
 public class NotificacionScheduler {
 
-    private final INotificacionService notificacionService;
+    private final IEventoService eventoService;
 
-    @Scheduled(cron = "${app.scheduler.cron:0 */15 * * * *}")
+    @Scheduled(cron = "${app.scheduler.eventos-cron:0 */15 * * * *}", zone = "Europe/Madrid")
     public void ejecutarTareasPeriodicas() {
-        log.info("Ejecutando tareas programadas de EDUCAGO...");
-        notificacionService.finalizarEventosTerminados();
-        notificacionService.enviarRecordatorios24Horas();
-        notificacionService.enviarRecordatorios1Hora();
+        int finalizados = eventoService.procesarEventosFinalizados();
+        int recordatorios = eventoService.enviarRecordatoriosProximos();
+        log.info("Scheduler EDUCAGO ejecutado: eventosFinalizados={}, recordatoriosEnviados={}",
+                finalizados, recordatorios);
     }
 }

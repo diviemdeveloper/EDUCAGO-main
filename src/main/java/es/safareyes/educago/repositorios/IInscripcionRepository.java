@@ -1,79 +1,54 @@
 package es.safareyes.educago.repositorios;
 
+import es.safareyes.educago.dto.response.ParticipacionDto;
 import es.safareyes.educago.modelo.EstadoInscripcion;
 import es.safareyes.educago.modelo.Inscripcion;
 import es.safareyes.educago.modelo.TipoInscripcion;
-import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-@Repository
 public interface IInscripcionRepository extends JpaRepository<Inscripcion, Long> {
 
-    boolean existsByEventoIdAndUsuarioId(Long eventoId, Long usuarioId);
+    Optional<Inscripcion> findByUsuarioIdAndEventoId(Long usuarioId, Long eventoId);
 
-    Optional<Inscripcion> findByEventoIdAndUsuarioId(Long eventoId, Long usuarioId);
+    long countByEventoIdAndEstado(Long eventoId, EstadoInscripcion estado);
 
-    @EntityGraph(attributePaths = {"usuario", "usuario.curso"})
+    Optional<Inscripcion> findFirstByEventoIdAndEstadoOrderByCreadaEnAsc(Long eventoId, EstadoInscripcion estado);
+
+    List<Inscripcion> findByEventoIdAndEstadoOrderByCreadaEnAsc(Long eventoId, EstadoInscripcion estado);
+
+    List<Inscripcion> findByUsuarioEmailAndTipoOrderByEventoInicioAsc(String email, TipoInscripcion tipo);
+
+    List<Inscripcion> findByUsuarioEmailOrderByEventoInicioAsc(String email);
+
+    Page<Inscripcion> findByEventoId(Long eventoId, Pageable pageable);
+
     List<Inscripcion> findByEventoId(Long eventoId);
 
-    // Q8-3: Mis inscripciones cargando evento, lugar y categoría en una sola consulta
-    @EntityGraph(attributePaths = {"evento", "evento.lugar", "evento.categoria"})
-    List<Inscripcion> findByUsuarioIdOrderByCreadaEnDesc(Long usuarioId);
-
-    long countByEventoIdAndTipoAndEstado(Long eventoId, TipoInscripcion tipo, EstadoInscripcion estado);
-
-    Optional<Inscripcion> findTopByEventoIdAndTipoAndEstadoOrderByPosicionEsperaAsc(
-            Long eventoId, TipoInscripcion tipo, EstadoInscripcion estado
-    );
-
-    // Para recordatorios 24h/1h: usuarios con plaza confirmada en un evento
-    @EntityGraph(attributePaths = {"usuario"})
-    List<Inscripcion> findByEventoIdAndTipoAndEstado(
-            Long eventoId, TipoInscripcion tipo, EstadoInscripcion estado
-    );
-
-    // Para avisos por modificación/cancelación: usuarios con CON_PLAZA o ME_INTERESA
-    @EntityGraph(attributePaths = {"usuario"})
     @Query("""
-        SELECT i FROM Inscripcion i
-        WHERE i.evento.id = :eventoId
-          AND (i.tipo = es.safareyes.educago.modelo.TipoInscripcion.ME_INTERESA
-               OR i.estado = es.safareyes.educago.modelo.EstadoInscripcion.CON_PLAZA)
-    """)
-    List<Inscripcion> findDestinatariosNotificacionEvento(@Param("eventoId") Long eventoId);
-
-    // Q2-3: Solapamiento de horarios para un usuario con plaza confirmada (Regla RN-04)
-    @Query("""
-        SELECT COUNT(i) FROM Inscripcion i
-        WHERE i.usuario.id = :usuarioId
-          AND i.tipo = es.safareyes.educago.modelo.TipoInscripcion.ASISTIRE
-          AND i.estado = es.safareyes.educago.modelo.EstadoInscripcion.CON_PLAZA
-          AND i.evento.estado != es.safareyes.educago.modelo.EstadoEvento.CANCELADO
-          AND i.evento.inicio < :fin
-          AND i.evento.fin > :inicio
-    """)
-    long countSolapamientosAsistenciaUsuario(
-            @Param("usuarioId") Long usuarioId,
-            @Param("inicio") LocalDateTime inicio,
-            @Param("fin") LocalDateTime fin
+            SELECT new es.safareyes.educago.dto.response.ParticipacionDto(
+                e.categoria.nombre,
+                COALESCE(u.curso.nombre, 'Sin curso'),
+                COUNT(i)
+            )
+            FROM Inscripcion i
+            JOIN i.evento e
+            JOIN i.usuario u
+            WHERE e.estado = es.safareyes.educago.modelo.EstadoEvento.FINALIZADO
+              AND i.asistio = true
+              AND e.inicio BETWEEN :desde AND :hasta
+            GROUP BY e.categoria.nombre, u.curso.nombre
+            ORDER BY e.categoria.nombre ASC, u.curso.nombre ASC
+            """)
+    List<ParticipacionDto> obtenerInformeParticipacion(
+            @Param("desde") LocalDateTime desde,
+            @Param("hasta") LocalDateTime hasta
     );
-
-    // Q4-2: Reordenar lista de espera decrementando 1 posición a todos los que estaban esperando (RN-05)
-    @Modifying(clearAutomatically = true)
-    @Query("""
-        UPDATE Inscripcion i
-        SET i.posicionEspera = i.posicionEspera - 1
-        WHERE i.evento.id = :eventoId
-          AND i.estado = es.safareyes.educago.modelo.EstadoInscripcion.EN_ESPERA
-          AND i.posicionEspera IS NOT NULL
-    """)
-    void decrementarPosicionesListaEspera(@Param("eventoId") Long eventoId);
 }
