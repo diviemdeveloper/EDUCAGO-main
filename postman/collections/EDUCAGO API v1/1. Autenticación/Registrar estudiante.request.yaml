@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/registro"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "nombre": "Ana",
+      "apellidos": "García López",
+      "email": "ana.garcia@educago.es",
+      "password": "Password123!",
+      "cursoId": 1
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      const res = pm.response.json();
+      const jwt = res.token || res.accessToken || res.jwt;
+      if (jwt) pm.collectionVariables.set('token', jwt);
+    language: text/javascript
+order: 1000

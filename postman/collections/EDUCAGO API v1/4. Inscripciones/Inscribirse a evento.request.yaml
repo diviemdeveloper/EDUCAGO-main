@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/eventos/{{eventoId}}/inscripciones"
+method: POST
+order: 1000

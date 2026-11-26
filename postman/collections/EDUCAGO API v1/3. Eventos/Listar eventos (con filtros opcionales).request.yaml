@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/eventos?page=0&size=10"
+method: GET
+queryParams:
+  - key: page
+    value: "0"
+  - key: size
+    value: "10"
+  - key: categoriaId
+    value: "1"
+    disabled: true
+  - key: cursoId
+    value: "1"
+    disabled: true
+  - key: texto
+    value: ""
+    disabled: true
+order: 1000

@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/fotos/{{fotoId}}"
+method: GET
+auth:
+  type: noauth
+order: 3000

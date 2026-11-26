@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/notificaciones/{{notificacionId}}/leer"
+method: PATCH
+order: 2000

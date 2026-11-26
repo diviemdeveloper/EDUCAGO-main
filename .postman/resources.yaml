@@ -2,6 +2,10 @@
 workspace:
   id: 1d1a0f82-7d11-4b9f-8be9-95dbc3a2b34d
 
+cloudResources:
+  collections:
+    ../postman/collections/EDUCAGO API v1: ae436786-45a2-4924-afb8-ebc68d4dfb68
+
 # All resources in the `postman/` folder are automatically registered in Local View.
 # Point to additional files outside the `postman/` folder to register them individually. Example:
 #localResources:

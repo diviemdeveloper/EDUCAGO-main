@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/eventos/calendario?mes=11&anio=2026"
+method: GET
+queryParams:
+  mes: "11"
+  anio: "2026"
+auth:
+  type: noauth
+order: 2000

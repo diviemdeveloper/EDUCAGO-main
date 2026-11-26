@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/eventos/{{eventoId}}/inscripciones/me"
+method: DELETE
+order: 2000

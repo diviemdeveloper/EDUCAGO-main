@@ -1,0 +1,15 @@
+$kind: http-request
+name: Cambiar estado de evento (PUBLICADO / CANCELADO / FINALIZADO)
+url: "{{baseUrl}}/eventos/{{eventoId}}/estado?estado=PUBLICADO"
+method: PATCH
+headers:
+  Content-Type: application/json
+queryParams:
+  estado: PUBLICADO
+body:
+  type: text
+  content: |-
+    {
+      "estado": "PUBLICADO"
+    }
+order: 5000

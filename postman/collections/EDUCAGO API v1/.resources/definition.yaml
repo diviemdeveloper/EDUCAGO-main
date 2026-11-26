@@ -1,0 +1,39 @@
+$kind: collection
+description: ""
+variables:
+  - key: baseUrl
+    value: http://localhost:8080/api/v1
+    disabled: false
+  - key: eventoId
+    value: "1"
+    disabled: false
+  - key: publicacionId
+    value: "1"
+    disabled: false
+  - key: notificacionId
+    value: "1"
+    disabled: false
+  - key: fotoId
+    value: "1"
+    disabled: false
+  - key: token
+    value: ""
+    disabled: false
+  - key: bearer_token_023n
+    secret: true
+    disabled: false
+  - key: bearer_token_00yh
+    secret: true
+    disabled: false
+  - key: bearer_token_0cxj
+    secret: true
+    disabled: false
+  - key: bearer_token_140h
+    secret: true
+    disabled: false
+auth:
+  - id: 8f909ffc-5665-4c27-98bb-6506389102a9
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{token}}"

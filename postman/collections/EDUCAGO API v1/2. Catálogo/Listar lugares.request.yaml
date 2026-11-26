@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{baseUrl}}/lugares"
+method: GET
+headers:
+  Authorization: (cleared)
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code es 200 OK\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Devuelve un array de lugares\", function () {\r
+
+      \    const jsonData = pm.response.json();\r
+
+      \    pm.expect(jsonData).to.be.an(\"array\");\r
+
+      });"
+    language: text/javascript
+order: 2000
