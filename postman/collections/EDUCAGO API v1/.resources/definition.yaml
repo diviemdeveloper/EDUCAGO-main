@@ -43,6 +43,9 @@ variables:
   - key: eventoBorradorId
     value: ""
     disabled: false
+  - key: tokenAdmin
+    value: ""
+    disabled: false
 auth:
   - id: 8f909ffc-5665-4c27-98bb-6506389102a9
     type: bearer

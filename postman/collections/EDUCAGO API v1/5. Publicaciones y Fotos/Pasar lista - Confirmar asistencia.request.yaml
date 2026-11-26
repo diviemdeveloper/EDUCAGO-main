@@ -1,0 +1,101 @@
+$kind: http-request
+name: Pasar lista / Confirmar asistencia
+url: "{{baseUrl}}/eventos/{{eventoId}}/inscripciones/{{inscripcionId}}/asistencia"
+method: PATCH
+body:
+  type: json
+  content: "{\r\n  \"asistio\": true\r\n}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenAdmin}}"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code es 200 OK o 204 No Content\", function () {\r
+
+      \    pm.expect(pm.response.code).to.be.oneOf([200, 204]);\r
+
+      });"
+    language: text/javascript
+  - type: beforeRequest
+    code: "const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r
+
+      const eventoId = pm.collectionVariables.get(\"eventoId\");\r
+
+      const tokenAdmin = pm.collectionVariables.get(\"tokenAdmin\");\r
+
+      \r
+
+      if (baseUrl && eventoId && tokenAdmin) {\r
+
+      \    pm.sendRequest({\r
+
+      \        url: `${baseUrl}/eventos/${eventoId}/estado?estado=FINALIZADO`,\r
+
+      \        method: \"PATCH\",\r
+
+      \        header: {\r
+
+      \            \"Content-Type\": \"application/json\",\r
+
+      \            \"Authorization\": `Bearer ${tokenAdmin}`\r
+
+      \        },\r
+
+      \        body: {\r
+
+      \            mode: \"raw\",\r
+
+      \            raw: JSON.stringify({ estado: \"FINALIZADO\" })\r
+
+      \        }\r
+
+      \    }, function () {\r
+
+      \        pm.sendRequest({\r
+
+      \            url: `${baseUrl}/eventos/${eventoId}/inscripciones`,\r
+
+      \            method: \"GET\",\r
+
+      \            header: {\r
+
+      \                \"Authorization\": `Bearer ${tokenAdmin}`\r
+
+      \            }\r
+
+      \        }, function (err, res) {\r
+
+      \            console.log(\"GET inscripciones status:\", res ? res.code : err);\r
+
+      \            console.log(\"GET inscripciones body:\", res ? res.text() : \"\");\r
+
+      \            if (!err && res.code === 200) {\r
+
+      \                const raw = res.json();\r
+
+      \                const lista = Array.isArray(raw) ? raw : (raw.content || raw.data || []);\r
+
+      \                if (lista.length > 0) {\r
+
+      \                    const primero = lista[0];\r
+
+      \                    const nuevoId = primero.id || primero.inscripcionId || primero.idInscripcion;\r
+
+      \                    if (nuevoId) {\r
+
+      \                        pm.collectionVariables.set(\"inscripcionId\", nuevoId);\r
+
+      \                    }\r
+
+      \                }\r
+
+      \            }\r
+
+      \        });\r
+
+      \    });\r
+
+      }"
+    language: text/javascript
+order: 5000

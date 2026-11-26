@@ -34,6 +34,8 @@ scripts:
       pm.test("Devuelve el evento creado con su ID", function () {
           pm.expect(res.id).to.not.be.undefined;
       });
+
+      pm.collectionVariables.set("tokenAdmin", pm.collectionVariables.get("token"));
     language: text/javascript
   - type: beforeRequest
     code: "const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r

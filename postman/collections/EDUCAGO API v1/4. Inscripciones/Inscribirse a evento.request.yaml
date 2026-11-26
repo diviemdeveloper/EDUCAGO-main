@@ -20,6 +20,12 @@ scripts:
 
       \    pm.expect(res).to.be.an(\"object\");\r
 
+      \    if (res.id) {\r
+
+      \        pm.collectionVariables.set(\"inscripcionId\", res.id);\r
+
+      \    }\r
+
       });"
     language: text/javascript
   - type: beforeRequest

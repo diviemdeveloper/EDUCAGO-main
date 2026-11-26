@@ -47,18 +47,6 @@ scripts:
 
       \    pm.response.to.have.status(200);\r
 
-      });\r
-
-      \r
-
-      const res = pm.response.json();\r
-
-      const lista = Array.isArray(res) ? res : (res.content || []);\r
-
-      if (lista.length > 0 && lista[0].id) {\r
-
-      \    pm.collectionVariables.set(\"inscripcionId\", lista[0].id);\r
-
-      }"
+      });"
     language: text/javascript
 order: 4000
