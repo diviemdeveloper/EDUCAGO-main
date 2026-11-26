@@ -6,11 +6,29 @@ body:
   content:
     - type: file
       key: file
-      src: []
+      src:
+        - /C:/Users/DAM/Downloads/maxresdefault.jpg
+      disabled: false
+    - type: text
+      key: ""
+      value: ""
+      description: ""
+      disabled: true
 scripts:
   - type: afterResponse
     code: |-
+      pm.test("Status code es 201 Created o 200 OK", function () {
+          pm.expect(pm.response.code).to.be.oneOf([200, 201]);
+      });
+
       const res = pm.response.json();
-      if (res.id) pm.collectionVariables.set('fotoId', res.id);
+      const fotoId = res.id || (Array.isArray(res) && res[0]?.id) || (res.fotos && res.fotos[0]?.id);
+      if (fotoId) {
+          pm.collectionVariables.set("fotoId", fotoId);
+      }
+
+      pm.test("Devuelve la foto subida con su ID", function () {
+          pm.expect(fotoId).to.exist;
+      });
     language: text/javascript
 order: 2000

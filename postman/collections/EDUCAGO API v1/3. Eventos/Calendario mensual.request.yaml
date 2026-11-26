@@ -6,4 +6,22 @@ queryParams:
   anio: "2026"
 auth:
   type: noauth
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code es 200 OK\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Devuelve el listado del calendario\", function () {\r
+
+      \    const jsonData = pm.response.json();\r
+
+      \    pm.expect(jsonData).to.not.be.null;\r
+
+      });"
+    language: text/javascript
 order: 2000

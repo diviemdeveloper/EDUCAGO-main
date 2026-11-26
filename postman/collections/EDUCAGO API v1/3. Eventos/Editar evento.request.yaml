@@ -10,12 +10,30 @@ body:
       "titulo": "Taller de Robótica Educativa (Ampliado)",
       "descripcion": "Sesión práctica actualizada.",
       "requisitos": "Portátil con USB",
-      "inicio": "2026-12-10T10:30:00",
-      "fin": "2026-12-10T13:30:00",
+      "inicio": "2026-12-15T10:00:00",
+      "fin": "2026-12-15T13:00:00",
       "aforoMaximo": 30,
       "fechaLimiteInscripcion": "2026-12-09T23:59:59",
       "lugarId": 1,
       "categoriaId": 1,
       "cursosIds": [1]
     }
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code es 200 OK\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"El evento mantiene su ID tras editarse\", function () {\r
+
+      \    const res = pm.response.json();\r
+
+      \    pm.expect(res.id).to.exist;\r
+
+      });"
+    language: text/javascript
 order: 4000

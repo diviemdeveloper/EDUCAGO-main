@@ -15,4 +15,22 @@ queryParams:
   - key: texto
     value: ""
     disabled: true
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code es 200 OK\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"La respuesta contiene datos válidos\", function () {\r
+
+      \    const jsonData = pm.response.json();\r
+
+      \    pm.expect(jsonData).to.be.an(\"object\");\r
+
+      });"
+    language: text/javascript
 order: 1000

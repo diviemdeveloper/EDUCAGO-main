@@ -7,10 +7,10 @@ body:
   type: text
   content: |-
     {
-      "nombre": "Ana",
-      "apellidos": "García López",
-      "email": "ana.garcia@educago.es",
-      "password": "Password123!",
+      "nombre": "Estudiante",
+      "apellidos": "Prueba",
+      "email": "estudiante@educago.es",
+      "password": "password",
       "cursoId": 1
     }
 auth:

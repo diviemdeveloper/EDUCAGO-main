@@ -11,8 +11,8 @@ body:
       "titulo": "Taller de Robótica Educativa",
       "descripcion": "Introducción práctica a sensores y microcontroladores.",
       "requisitos": "Traer portátil propio",
-      "inicio": "2026-12-10T10:00:00",
-      "fin": "2026-12-10T13:00:00",
+      "inicio": "2026-12-15T10:00:00",
+      "fin": "2026-12-15T12:00:00",
       "aforoMaximo": 25,
       "fechaLimiteInscripcion": "2026-12-08T23:59:59",
       "lugarId": 1,
@@ -22,7 +22,17 @@ body:
 scripts:
   - type: afterResponse
     code: |-
+      pm.test("Status code es 201 Created", function () {
+          pm.response.to.have.status(201);
+      });
+
       const res = pm.response.json();
-      if (res.id) pm.collectionVariables.set('eventoId', res.id);
+      if (res && res.id) {
+          pm.collectionVariables.set("eventoId", res.id);
+      }
+
+      pm.test("Devuelve el evento creado con su ID", function () {
+          pm.expect(res.id).to.exist;
+      });
     language: text/javascript
 order: 3000

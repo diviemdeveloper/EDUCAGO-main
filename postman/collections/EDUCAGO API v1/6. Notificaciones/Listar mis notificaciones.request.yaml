@@ -8,9 +8,18 @@ queryParams:
 scripts:
   - type: afterResponse
     code: |-
+      pm.test("Status code es 200 OK", function () {
+          pm.response.to.have.status(200);
+      });
+
       const res = pm.response.json();
-      if (res.content && res.content.length > 0) {
-        pm.collectionVariables.set('notificacionId', res.content[0].id);
+      const lista = Array.isArray(res) ? res : (res.content || []);
+      if (lista.length > 0 && lista[0].id) {
+          pm.collectionVariables.set("notificacionId", lista[0].id);
       }
+
+      pm.test("Devuelve una lista de notificaciones", function () {
+          pm.expect(lista).to.be.an("array");
+      });
     language: text/javascript
 order: 1000

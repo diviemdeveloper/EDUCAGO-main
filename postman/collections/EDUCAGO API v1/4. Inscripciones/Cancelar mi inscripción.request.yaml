@@ -1,4 +1,12 @@
 $kind: http-request
 url: "{{baseUrl}}/eventos/{{eventoId}}/inscripciones/me"
 method: DELETE
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code es 200 OK o 204 No Content\", function () {\r
+
+      \    pm.expect(pm.response.code).to.be.oneOf([200, 204]);\r
+
+      });"
+    language: text/javascript
 order: 2000

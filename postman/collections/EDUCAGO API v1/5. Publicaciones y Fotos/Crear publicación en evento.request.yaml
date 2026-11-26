@@ -7,12 +7,22 @@ body:
   type: text
   content: |-
     {
-      "texto": "¡Gran jornada hoy en el taller! Aquí van los resultados."
+      "contenido": "Una experiencia genial en el taller"
     }
 scripts:
   - type: afterResponse
     code: |-
+      pm.test("Status code es 201 Created o 200 OK", function () {
+          pm.expect(pm.response.code).to.be.oneOf([200, 201]);
+      });
+
       const res = pm.response.json();
-      if (res.id) pm.collectionVariables.set('publicacionId', res.id);
+      if (res && res.id) {
+          pm.collectionVariables.set("publicacionId", res.id);
+      }
+
+      pm.test("Devuelve la publicación creada con su ID", function () {
+          pm.expect(res.id).to.exist;
+      });
     language: text/javascript
 order: 1000
