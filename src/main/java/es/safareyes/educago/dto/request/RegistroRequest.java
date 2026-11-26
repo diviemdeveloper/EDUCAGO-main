@@ -20,5 +20,5 @@ public record RegistroRequest(
         @NotBlank(message = "Los apellidos son obligatorios")
         String apellidos,
 
-        Long cursoId //Opcional (solo si el rol es ESTUDIANTE)
+        Long cursoId // Opcional (solo si el rol es ESTUDIANTE)
 ) {}
