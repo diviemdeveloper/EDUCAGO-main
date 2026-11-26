@@ -22,4 +22,39 @@ scripts:
 
       });"
     language: text/javascript
+  - type: beforeRequest
+    code: "const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r
+
+      \r
+
+      pm.sendRequest({\r
+
+      \    url: `${baseUrl}/auth/login`,\r
+
+      \    method: 'POST',\r
+
+      \    header: { 'Content-Type': 'application/json' },\r
+
+      \    body: {\r
+
+      \        mode: 'raw',\r
+
+      \        raw: JSON.stringify({ email: \"estudiante@educago.es\", password: \"password\" })\r
+
+      \    }\r
+
+      }, function (err, res) {\r
+
+      \    if (!err && res.code === 200) {\r
+
+      \        const data = res.json();\r
+
+      \        const jwt = data.token || data.accessToken || data.jwt;\r
+
+      \        if (jwt) pm.collectionVariables.set(\"token\", jwt);\r
+
+      \    }\r
+
+      });"
+    language: text/javascript
 order: 1000

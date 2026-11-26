@@ -1,0 +1,54 @@
+$kind: http-request
+url: "{{baseUrl}}/informes/participacion?desde=2026-01-01&hasta=2027-12-31"
+method: GET
+queryParams:
+  desde: 2026-01-01
+  hasta: 2027-12-31
+scripts:
+  - type: beforeRequest
+    code: "const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r
+
+      pm.sendRequest({\r
+
+      \    url: `${baseUrl}/auth/login`,\r
+
+      \    method: 'POST',\r
+
+      \    header: { 'Content-Type': 'application/json' },\r
+
+      \    body: {\r
+
+      \        mode: 'raw',\r
+
+      \        raw: JSON.stringify({ email: \"admin@educago.es\", password: \"password\" }) // Ajusta la contraseña si es otra\r
+
+      \    }\r
+
+      }, function (err, res) {\r
+
+      \    if (!err && res.code === 200) {\r
+
+      \        const data = res.json();\r
+
+      \        const jwt = data.token || data.accessToken || data.jwt;\r
+
+      \        if (jwt) {\r
+
+      \            pm.collectionVariables.set(\"token\", jwt);\r
+
+      \            pm.request.headers.upsert({ key: 'Authorization', value: `Bearer ${jwt}` });\r
+
+      \        }\r
+
+      \    }\r
+
+      });"
+    language: text/javascript
+  - type: afterResponse
+    code: "pm.test(\"Status code es 200 OK\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });"
+    language: text/javascript
+order: 1000

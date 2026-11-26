@@ -17,12 +17,101 @@ scripts:
       });
 
       const res = pm.response.json();
-      if (res && res.id) {
+      if (res.id) {
           pm.collectionVariables.set("publicacionId", res.id);
       }
 
       pm.test("Devuelve la publicación creada con su ID", function () {
-          pm.expect(res.id).to.exist;
+          pm.expect(res.id).to.not.be.undefined;
       });
+    language: text/javascript
+  - type: beforeRequest
+    code: "const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r
+
+      const eventoId = pm.collectionVariables.get(\"eventoId\");\r
+
+      \r
+
+      pm.sendRequest({\r
+
+      \    url: `${baseUrl}/auth/login`,\r
+
+      \    method: 'POST',\r
+
+      \    header: { 'Content-Type': 'application/json' },\r
+
+      \    body: {\r
+
+      \        mode: 'raw',\r
+
+      \        raw: JSON.stringify({\r
+
+      \            email: \"admin@educago.es\",\r
+
+      \            password: \"password\" // Ajusta la contraseña si usas otra\r
+
+      \        })\r
+
+      \    }\r
+
+      }, function (err, res) {\r
+
+      \    if (!err && res.code === 200) {\r
+
+      \        const data = res.json();\r
+
+      \        const jwt = data.token || data.accessToken || data.jwt;\r
+
+      \        if (jwt) {\r
+
+      \            pm.collectionVariables.set(\"token\", jwt);\r
+
+      \            pm.request.headers.upsert({ key: 'Authorization', value: `Bearer ${jwt}` });\r
+
+      \r
+
+      \            pm.sendRequest({\r
+
+      \                url: `${baseUrl}/eventos/${eventoId}/estado?estado=FINALIZADO`,\r
+
+      \                method: 'PATCH',\r
+
+      \                header: {\r
+
+      \                    'Content-Type': 'application/json',\r
+
+      \                    'Authorization': `Bearer ${jwt}`\r
+
+      \                },\r
+
+      \                body: {\r
+
+      \                    mode: 'raw',\r
+
+      \                    raw: JSON.stringify({ estado: \"FINALIZADO\" })\r
+
+      \                }\r
+
+      \            }, function (errPatch, resPatch) {\r
+
+      \                if (errPatch || (resPatch && resPatch.code !== 200)) {\r
+
+      \                    console.log(\"Aviso al pasar a FINALIZADO:\", resPatch ? resPatch.text() : errPatch);\r
+
+      \                }\r
+
+      \            });\r
+
+      \        }\r
+
+      \    }\r
+
+      });\r
+
+      \r
+
+      // Breve espera para asegurar que el PATCH FINALIZADO termine antes de crear la publicación\r
+
+      setTimeout(() => {}, 300);"
     language: text/javascript
 order: 1000

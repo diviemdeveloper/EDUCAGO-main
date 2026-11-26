@@ -1,0 +1,116 @@
+$kind: http-request
+url: "{{baseUrl}}/eventos/{{eventoBorradorId}}/publicaciones"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"contenido\": \"Intento de publicación en evento no finalizado\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: pm.test("Devuelve 422 Unprocessable", () => pm.response.to.have.status(422));
+    language: text/javascript
+  - type: beforeRequest
+    code: "const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r
+
+      const dia = Math.floor(Math.random() * 25) + 1;\r
+
+      const pad = (n) => String(n).padStart(2, '0');\r
+
+      \r
+
+      pm.sendRequest({\r
+
+      \    url: `${baseUrl}/auth/login`,\r
+
+      \    method: 'POST',\r
+
+      \    header: { 'Content-Type': 'application/json' },\r
+
+      \    body: {\r
+
+      \        mode: 'raw',\r
+
+      \        raw: JSON.stringify({\r
+
+      \            email: \"admin@educago.es\",\r
+
+      \            password: \"password\" // <-- Pon aquí tu contraseña real de admin\r
+
+      \        })\r
+
+      \    }\r
+
+      }, function (err, res) {\r
+
+      \    if (!err && res.code === 200) {\r
+
+      \        const data = res.json();\r
+
+      \        const jwt = data.token || data.accessToken || data.jwt;\r
+
+      \        if (jwt) {\r
+
+      \            pm.request.headers.upsert({ key: 'Authorization', value: `Bearer ${jwt}` });\r
+
+      \            pm.sendRequest({\r
+
+      \                url: `${baseUrl}/eventos`,\r
+
+      \                method: 'POST',\r
+
+      \                header: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${jwt}` },\r
+
+      \                body: {\r
+
+      \                    mode: 'raw',\r
+
+      \                    raw: JSON.stringify({\r
+
+      \                        titulo: \"Evento Borrador Error 422\",\r
+
+      \                        descripcion: \"Prueba regla de negocio\",\r
+
+      \                        requisitos: \"Ninguno\",\r
+
+      \                        inicio: `2028-05-${pad(dia)}T10:00:00`,\r
+
+      \                        fin: `2028-05-${pad(dia)}T12:00:00`,\r
+
+      \                        aforoMaximo: 20,\r
+
+      \                        fechaLimiteInscripcion: \"2028-05-01T23:59:59\",\r
+
+      \                        lugarId: 1,\r
+
+      \                        categoriaId: 1,\r
+
+      \                        cursosIds: [1]\r
+
+      \                    })\r
+
+      \                }\r
+
+      \            }, function (errEv, resEv) {\r
+
+      \                if (!errEv && (resEv.code === 201 || resEv.code === 200)) {\r
+
+      \                    pm.collectionVariables.set(\"eventoBorradorId\", resEv.json().id);\r
+
+      \                }\r
+
+      \            });\r
+
+      \        }\r
+
+      \    }\r
+
+      });\r
+
+      \r
+
+      setTimeout(() => {}, 300);"
+    language: text/javascript
+order: 5000

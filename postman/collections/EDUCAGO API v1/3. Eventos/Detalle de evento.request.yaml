@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/eventos/{{eventoId}}"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code es 200 OK\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      const res = pm.response.json();\r
+
+      pm.test(\"Devuelve el detalle del evento solicitado\", function () {\r
+
+      \    pm.expect(String(res.id)).to.eql(String(pm.collectionVariables.get(\"eventoId\")));\r
+
+      });"
+    language: text/javascript
+order: 6000

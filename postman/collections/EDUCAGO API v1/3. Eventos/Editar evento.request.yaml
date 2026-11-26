@@ -7,16 +7,16 @@ body:
   type: text
   content: |-
     {
-      "titulo": "Taller de Robótica Educativa (Ampliado)",
-      "descripcion": "Sesión práctica actualizada.",
-      "requisitos": "Portátil con USB",
-      "inicio": "2026-12-15T10:00:00",
-      "fin": "2026-12-15T13:00:00",
+      "titulo": "Taller de Robótica Educativa - Edición Actualizada",
+      "descripcion": "Introducción práctica a sensores y microcontroladores.",
+      "requisitos": "Traer portátil propio",
+      "inicio": "{{fechaInicioDinamica}}",
+      "fin": "{{fechaFinDinamica}}",
       "aforoMaximo": 30,
-      "fechaLimiteInscripcion": "2026-12-09T23:59:59",
+      "fechaLimiteInscripcion": "2026-12-31T23:59:59",
       "lugarId": 1,
       "categoriaId": 1,
-      "cursosIds": [1]
+      "cursosIds": [1, 2]
     }
 scripts:
   - type: afterResponse
@@ -28,11 +28,11 @@ scripts:
 
       \r
 
+      const res = pm.response.json();\r
+
       pm.test(\"El evento mantiene su ID tras editarse\", function () {\r
 
-      \    const res = pm.response.json();\r
-
-      \    pm.expect(res.id).to.exist;\r
+      \    pm.expect(String(res.id)).to.eql(String(pm.collectionVariables.get(\"eventoId\")));\r
 
       });"
     language: text/javascript

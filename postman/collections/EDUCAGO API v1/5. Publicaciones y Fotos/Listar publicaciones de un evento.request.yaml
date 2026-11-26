@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{baseUrl}}/eventos/{{eventoId}}/publicaciones"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code es 200 OK\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      const res = pm.response.json();\r
+
+      const lista = Array.isArray(res) ? res : (res.content || []);\r
+
+      pm.test(\"Devuelve lista de publicaciones\", function () {\r
+
+      \    pm.expect(lista).to.be.an(\"array\");\r
+
+      });"
+    language: text/javascript
+order: 4000

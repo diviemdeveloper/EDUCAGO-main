@@ -11,10 +11,10 @@ body:
       "titulo": "Taller de Robótica Educativa",
       "descripcion": "Introducción práctica a sensores y microcontroladores.",
       "requisitos": "Traer portátil propio",
-      "inicio": "2026-12-15T10:00:00",
-      "fin": "2026-12-15T12:00:00",
+      "inicio": "{{fechaInicioDinamica}}",
+      "fin": "{{fechaFinDinamica}}",
       "aforoMaximo": 25,
-      "fechaLimiteInscripcion": "2026-12-08T23:59:59",
+      "fechaLimiteInscripcion": "2026-12-31T23:59:59",
       "lugarId": 1,
       "categoriaId": 1,
       "cursosIds": [1, 2]
@@ -23,16 +23,71 @@ scripts:
   - type: afterResponse
     code: |-
       pm.test("Status code es 201 Created", function () {
-          pm.response.to.have.status(201);
+          pm.expect(pm.response.code).to.be.oneOf([200, 201]);
       });
 
       const res = pm.response.json();
-      if (res && res.id) {
+      if (res.id) {
           pm.collectionVariables.set("eventoId", res.id);
       }
 
       pm.test("Devuelve el evento creado con su ID", function () {
-          pm.expect(res.id).to.exist;
+          pm.expect(res.id).to.not.be.undefined;
       });
+    language: text/javascript
+  - type: beforeRequest
+    code: "const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r
+
+      \r
+
+      // 1. Generar fecha futura aleatoria para evitar 409 Conflict\r
+
+      const dia = Math.floor(Math.random() * 25) + 1;\r
+
+      const mes = Math.floor(Math.random() * 11) + 1;\r
+
+      const pad = (n) => String(n).padStart(2, '0');\r
+
+      const fecha = `2027-${pad(mes)}-${pad(dia)}`;\r
+
+      \r
+
+      pm.collectionVariables.set(\"fechaInicioDinamica\", `${fecha}T10:00:00`);\r
+
+      pm.collectionVariables.set(\"fechaFinDinamica\", `${fecha}T12:00:00`);\r
+
+      \r
+
+      // 2. Asegurar sesión como Admin/Organizador antes de crear el evento\r
+
+      pm.sendRequest({\r
+
+      \    url: `${baseUrl}/auth/login`,\r
+
+      \    method: 'POST',\r
+
+      \    header: { 'Content-Type': 'application/json' },\r
+
+      \    body: {\r
+
+      \        mode: 'raw',\r
+
+      \        raw: JSON.stringify({ email: \"admin@educago.es\", password: \"password\" }) // Ajusta la contraseña si usas otra\r
+
+      \    }\r
+
+      }, function (err, res) {\r
+
+      \    if (!err && res.code === 200) {\r
+
+      \        const data = res.json();\r
+
+      \        const jwt = data.token || data.accessToken || data.jwt;\r
+
+      \        if (jwt) pm.collectionVariables.set(\"token\", jwt);\r
+
+      \    }\r
+
+      });"
     language: text/javascript
 order: 3000

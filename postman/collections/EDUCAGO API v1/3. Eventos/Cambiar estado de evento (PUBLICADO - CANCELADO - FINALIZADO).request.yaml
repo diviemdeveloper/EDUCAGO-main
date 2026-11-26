@@ -1,16 +1,16 @@
 $kind: http-request
 name: Cambiar estado de evento (PUBLICADO / CANCELADO / FINALIZADO)
-url: "{{baseUrl}}/eventos/{{eventoId}}/estado?estado=FINALIZADO"
+url: "{{baseUrl}}/eventos/{{eventoId}}/estado?estado=PUBLICADO"
 method: PATCH
 headers:
   Content-Type: application/json
 queryParams:
-  estado: FINALIZADO
+  estado: PUBLICADO
 body:
   type: text
   content: |-
     {
-      "estado": "FINALIZADO"
+      "estado": "PUBLICADO"
     }
 scripts:
   - type: afterResponse
@@ -22,15 +22,11 @@ scripts:
 
       \r
 
+      const res = pm.response.json();\r
+
       pm.test(\"El estado cambia correctamente a PUBLICADO\", function () {\r
 
-      \    const res = pm.response.json();\r
-
-      \    if (res.estado) {\r
-
-      \        pm.expect(res.estado).to.eql(\"PUBLICADO\");\r
-
-      \    }\r
+      \    pm.expect(res.estado).to.eql(\"PUBLICADO\");\r
 
       });"
     language: text/javascript

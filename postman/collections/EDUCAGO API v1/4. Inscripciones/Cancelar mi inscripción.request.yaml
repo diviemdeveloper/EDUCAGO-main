@@ -7,6 +7,40 @@ scripts:
 
       \    pm.expect(pm.response.code).to.be.oneOf([200, 204]);\r
 
+      });\r
+
+      \r
+
+      const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r
+
+      const eventoId = pm.collectionVariables.get(\"eventoId\");\r
+
+      const token = pm.collectionVariables.get(\"token\");\r
+
+      \r
+
+      pm.sendRequest({\r
+
+      \    url: `${baseUrl}/eventos/${eventoId}/inscripciones`,\r
+
+      \    method: 'POST',\r
+
+      \    header: {\r
+
+      \        'Content-Type': 'application/json',\r
+
+      \        'Authorization': `Bearer ${token}`\r
+
+      \    },\r
+
+      \    body: {\r
+
+      \        mode: 'raw',\r
+
+      \        raw: JSON.stringify({ tipo: \"ASISTIRE\" })\r
+
+      \    }\r
+
       });"
     language: text/javascript
-order: 2000
+order: 6000

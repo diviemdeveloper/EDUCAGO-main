@@ -8,10 +8,9 @@ body:
   content: |-
     {
       "nombre": "Estudiante",
-      "apellidos": "Prueba",
-      "email": "estudiante@educago.es",
-      "password": "password",
-      "cursoId": 1
+      "apellidos": "Prueba Automatizada",
+      "email": "{{$randomEmail}}",
+      "password": "Password123!"
     }
 auth:
   type: noauth

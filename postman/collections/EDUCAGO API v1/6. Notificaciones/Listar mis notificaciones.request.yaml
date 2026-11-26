@@ -14,12 +14,141 @@ scripts:
 
       const res = pm.response.json();
       const lista = Array.isArray(res) ? res : (res.content || []);
-      if (lista.length > 0 && lista[0].id) {
-          pm.collectionVariables.set("notificacionId", lista[0].id);
+      const noLeida = lista.find(n => n.leida === false) || lista[0];
+
+      if (noLeida && noLeida.id) {
+          pm.collectionVariables.set("notificacionId", noLeida.id);
       }
 
       pm.test("Devuelve una lista de notificaciones", function () {
           pm.expect(lista).to.be.an("array");
       });
+    language: text/javascript
+  - type: beforeRequest
+    code: "const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r
+
+      const adminJwt = pm.collectionVariables.get(\"token\");\r
+
+      \r
+
+      const dia = Math.floor(Math.random() * 25) + 1;\r
+
+      const pad = (n) => String(n).padStart(2, '0');\r
+
+      const fecha = `2027-12-${pad(dia)}`;\r
+
+      \r
+
+      pm.sendRequest({\r
+
+      \    url: `${baseUrl}/eventos`,\r
+
+      \    method: 'POST',\r
+
+      \    header: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminJwt}` },\r
+
+      \    body: {\r
+
+      \        mode: 'raw',\r
+
+      \        raw: JSON.stringify({\r
+
+      \            titulo: \"Evento Notificación Auto\",\r
+
+      \            descripcion: \"Generado para prueba automática\",\r
+
+      \            requisitos: \"Ninguno\",\r
+
+      \            inicio: `${fecha}T10:00:00`,\r
+
+      \            fin: `${fecha}T12:00:00`,\r
+
+      \            aforoMaximo: 20,\r
+
+      \            fechaLimiteInscripcion: \"2026-12-31T23:59:59\",\r
+
+      \            lugarId: 1,\r
+
+      \            categoriaId: 1,\r
+
+      \            cursosIds: [1]\r
+
+      \        })\r
+
+      \    }\r
+
+      }, function (err, resEvento) {\r
+
+      \    if (!err && (resEvento.code === 201 || resEvento.code === 200)) {\r
+
+      \        const nuevoEventoId = resEvento.json().id;\r
+
+      \        pm.sendRequest({\r
+
+      \            url: `${baseUrl}/eventos/${nuevoEventoId}/estado?estado=PUBLICADO`,\r
+
+      \            method: 'PATCH',\r
+
+      \            header: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminJwt}` },\r
+
+      \            body: { mode: 'raw', raw: JSON.stringify({ estado: \"PUBLICADO\" }) }\r
+
+      \        }, function () {\r
+
+      \            pm.sendRequest({\r
+
+      \                url: `${baseUrl}/auth/login`,\r
+
+      \                method: 'POST',\r
+
+      \                header: { 'Content-Type': 'application/json' },\r
+
+      \                body: { mode: 'raw', raw: JSON.stringify({ email: \"estudiante@educago.es\", password: \"password\" }) }\r
+
+      \            }, function (errLogin, resLogin) {\r
+
+      \                if (!errLogin && resLogin.code === 200) {\r
+
+      \                    const data = resLogin.json();\r
+
+      \                    const estJwt = data.token || data.accessToken || data.jwt;\r
+
+      \                    pm.collectionVariables.set(\"token\", estJwt);\r
+
+      \                    pm.sendRequest({\r
+
+      \                        url: `${baseUrl}/eventos/${nuevoEventoId}/inscripciones`,\r
+
+      \                        method: 'POST',\r
+
+      \                        header: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${estJwt}` },\r
+
+      \                        body: { mode: 'raw', raw: JSON.stringify({ tipo: \"ASISTIRE\" }) }\r
+
+      \                    }, function () {\r
+
+      \                        pm.sendRequest({\r
+
+      \                            url: `${baseUrl}/eventos/${nuevoEventoId}/estado?estado=CANCELADO`,\r
+
+      \                            method: 'PATCH',\r
+
+      \                            header: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminJwt}` },\r
+
+      \                            body: { mode: 'raw', raw: JSON.stringify({ estado: \"CANCELADO\" }) }\r
+
+      \                        });\r
+
+      \                    });\r
+
+      \                }\r
+
+      \            });\r
+
+      \        });\r
+
+      \    }\r
+
+      });"
     language: text/javascript
 order: 1000

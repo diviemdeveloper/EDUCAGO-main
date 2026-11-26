@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/eventos"
+method: POST
+body:
+  type: json
+  content: "{}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: pm.test("Devuelve 401 Unauthorized", () => pm.response.to.have.status(401));
+    language: text/javascript
+order: 2000

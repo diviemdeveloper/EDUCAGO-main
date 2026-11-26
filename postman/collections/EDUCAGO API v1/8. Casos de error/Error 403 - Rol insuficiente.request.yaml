@@ -1,0 +1,58 @@
+$kind: http-request
+url: "{{baseUrl}}/informes/participacion?desde=2026-01-01T00:00:00&hasta=2027-12-31T23:59:59"
+method: GET
+queryParams:
+  desde: 2026-01-01T00:00:00
+  hasta: 2027-12-31T23:59:59
+scripts:
+  - type: afterResponse
+    code: pm.test("Devuelve 403 Forbidden", () => pm.response.to.have.status(403));
+    language: text/javascript
+  - type: beforeRequest
+    code: "const baseUrl = pm.collectionVariables.get(\"baseUrl\");\r
+
+      \r
+
+      pm.sendRequest({\r
+
+      \    url: `${baseUrl}/auth/login`,\r
+
+      \    method: 'POST',\r
+
+      \    header: { 'Content-Type': 'application/json' },\r
+
+      \    body: {\r
+
+      \        mode: 'raw',\r
+
+      \        raw: JSON.stringify({\r
+
+      \            email: \"estudiante@educago.es\",\r
+
+      \            password: \"password\" // <-- Ajusta la contraseña si usas otra\r
+
+      \        })\r
+
+      \    }\r
+
+      }, function (err, res) {\r
+
+      \    if (!err && res.code === 200) {\r
+
+      \        const data = res.json();\r
+
+      \        const jwt = data.token || data.accessToken || data.jwt;\r
+
+      \        if (jwt) {\r
+
+      \            pm.collectionVariables.set(\"token\", jwt);\r
+
+      \            pm.request.headers.upsert({ key: 'Authorization', value: `Bearer ${jwt}` });\r
+
+      \        }\r
+
+      \    }\r
+
+      });"
+    language: text/javascript
+order: 3000

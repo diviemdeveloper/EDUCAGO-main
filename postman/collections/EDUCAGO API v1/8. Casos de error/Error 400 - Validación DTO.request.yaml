@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/eventos"
+method: POST
+body:
+  type: json
+  content: '{"titulo": ""}'
+scripts:
+  - type: afterResponse
+    code: pm.test("Devuelve 400 Bad Request", () => pm.response.to.have.status(400));
+    language: text/javascript
+order: 1000
